@@ -1,0 +1,1920 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#ffffff" id="themeColorMeta">
+    <meta name="description" content="Diario allenamenti personale sincronizzato con Google Sheets.">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+    <link rel="shortcut icon" type="image/png" href="icons/icon-192.png">
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="MyGymLog">
+    <title>My Gym Log</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.0.0"></script>
+    <style>
+        :root {
+            --primary-color: #007bff;
+            --primary-color-dark: #0056b3;
+            --background-color: #ffffff;
+            --text-color: #333333;
+            --border-color: #ddd;
+        }
+
+        .dark-mode {
+            --primary-color: #0056b3;
+            --primary-color-dark: #003d80;
+            --background-color: #000000;
+            --text-color: #ffffff;
+            --border-color: #333333;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 10px;
+            background-color: var(--background-color);
+            color: var(--text-color);
+            max-width: 100%;
+            overflow-x: hidden;
+        }
+
+        .secondary-button {
+            background-color: #6c757d;
+        }
+
+        .secondary-button:hover {
+            background-color: #5a6268;
+        }
+
+        .tab-newline {
+            width: 100%;
+            margin-top: 10px;
+        }
+
+        .tabs {
+            display: grid;
+            overflow-x: hidden;
+            overflow-y: hidden;
+            grid-template-columns: repeat(4, auto);
+            grid-template-rows: auto auto;
+            gap: 5px;
+            justify-content: center;
+            margin: 70px -10px 15px -10px;
+            padding: 10px;
+            padding-top: 0px;
+            background-color: var(--background-color);
+            position: sticky;
+            top: 80px;
+            z-index: 1000;
+            border-bottom: 0.1px solid var(--border-color);
+            margin-bottom: -50px;
+            height: 50px;
+            transform: translateY(-80px);
+        }
+
+        .tab {
+            padding: 12px 20px;
+            white-space: nowrap;
+            font-size: 14px;
+            border-radius: 50px;
+            background-color: transparent;
+            border: 1px solid var(--primary-color);
+            color: var(--text-color);
+            cursor: pointer;
+            height: 40px;
+            transition: all 0.3s ease;
+        }
+
+        .tab.active {
+            background-color: var(--primary-color);
+            color: white;
+            transform: translateY(-8%);
+            box-shadow: 0px 4px 8px rgba(0, 0, 0, 0.3);
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        form {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            width: 100%;
+            align-items: center;
+        }
+
+        input, select, textarea {
+            padding: 12px;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            font-size: 16px;
+            width: 100%;
+            box-sizing: border-box;
+            background-color: var(--background-color);
+            color: var(--text-color);
+        }
+
+        button {
+            padding: 14px;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: bold;
+            width: 100%;
+            margin: 10px 0;
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background-color: var(--primary-color-dark);
+        }
+
+        #progressiTable {
+            display: block;
+            width: 100%;
+            overflow-x: auto;
+            margin-top: 15px;
+        }
+
+        #progressiTable th, 
+        #progressiTable td {
+            padding: 12px 8px;
+            font-size: 14px;
+            min-width: 100px;
+            border: 1px solid var(--border-color);
+        }
+
+        .filters {
+            display: grid;
+            grid-template-columns: 0.4fr 0.6fr 1fr;
+            gap: 10px;
+        }
+
+        .filters button {
+            grid-column: 1 / -1;
+            margin: 2px;
+        }
+
+        .loading-spinner {
+            display: inline-block;
+            width: 24px;
+            height: 24px;
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top-color: var(--primary-color);
+            animation: spin 0.8s ease-in-out infinite;
+            margin-left: 10px;
+            vertical-align: middle;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .sync-container {
+            justify-content: center;
+            margin: 20px 0;
+            padding: 15px;
+            background-color: var(--background-color);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            text-align: center;
+            width: 260px;
+            height: 70px;
+            box-sizing: border-box;
+        }
+
+        .sync-status {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            margin-bottom: 5px;
+        }
+
+        .popup {
+            display: none;
+            position: fixed;
+            top: 62px;
+            right: 20px;
+            background-color: var(--primary-color);
+            color: white;
+            padding: 15px 25px;
+            border-radius: 8px;
+            z-index: 1003;
+            animation: slideIn 0.3s ease-out;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        /* Modale di conferma personalizzato */
+        .confirm-modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            background: rgba(0,0,0,0.85); backdrop-filter: blur(5px);
+            display: flex; justify-content: center; align-items: center; z-index: 10005;
+        }
+        .confirm-modal-card {
+            background: var(--background-color); border: 1px solid var(--border-color);
+            padding: 25px; border-radius: 12px; max-width: 380px; width: 90%;
+            color: var(--text-color); box-shadow: 0 8px 16px rgba(0,0,0,0.5);
+            box-sizing: border-box; text-align: center;
+        }
+        .confirm-buttons {
+            display: flex; gap: 10px; margin-top: 20px;
+        }
+        .confirm-buttons button {
+            margin: 0; flex: 1;
+        }
+
+        @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+
+        @keyframes fadeOut {
+            from { transform: translateX(0); opacity: 1; }
+            to { transform: translateX(100%); opacity: 0; }
+        }
+
+        .popup.hiding {
+            animation: fadeOut 0.3s ease-in;
+        }
+
+        .btn-modifica, .btn-elimina {
+            padding: 5px;
+            margin: 2px;
+            border-radius: 4px;
+            border: none;
+            cursor: pointer;
+            background-color: transparent;
+            color: var(--text-color);
+        }
+
+        .btn-modifica:hover {
+            background-color: var(--primary-color);
+            color: white;
+        }
+
+        .btn-elimina:hover {
+            background-color: #ff4444;
+            color: white;
+        }
+
+        @media (min-width: 768px) {
+            body { padding: 20px; }
+            form { max-width: 500px; margin: 0 auto; }
+            .filters { grid-template-columns: repeat(3, 1fr); }
+            .filters button { grid-column: auto; }
+        }
+
+        @media screen and (max-width: 600px) {
+            table { display: block; width: 100%; margin: 0 auto; }
+            tr { display: block; margin: 0 auto 15px auto; border: 1px solid var(--border-color); border-radius: 8px; padding: 10px; width: 88vw; }
+            thead { display: none; }
+            td:before { content: attr(data-label); font-weight: bold; margin-right: 10px; min-width: 40%; text-align: left; }
+            td { text-align: right; padding: 8px; display: flex; justify-content: space-between; align-items: center; font-size: 16px; line-height: 1.4; }
+            td[data-label="Azioni"] { justify-content: flex-end; gap: 10px; }
+            .btn-modifica, .btn-elimina { padding: 8px 12px; }
+        }
+
+        h2 { text-align: center; }
+
+        .settings-form {
+            max-width: 80vw;
+            margin: 20px auto;
+            margin-top: 10px;
+            padding: 20px;
+            background-color: var(--background-color);
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            border: solid 1px var(--border-color);
+        }
+
+        .settings-group {
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .settings-group label {
+            font-weight: bold;
+            margin-right: 15px;
+        }
+
+        .toggle-switch {
+            position: relative;
+            display: inline-block;
+            width: 60px;
+            height: 34px;
+            cursor: pointer;
+        }
+
+        .toggle-switch input {
+            opacity: 0;
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            z-index: 2;
+            cursor: pointer;
+        }
+
+        .toggle-slider {
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background-color: #ccc;
+            transition: .4s;
+            border-radius: 34px;
+            z-index: 1;
+            pointer-events: none;
+        }
+
+        .toggle-slider:before {
+            position: absolute;
+            content: "";
+            height: 26px; width: 26px;
+            left: 4px; bottom: 3px;
+            background-color: white;
+            transition: .4s;
+            border-radius: 50%;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+
+        input:checked + .toggle-slider {
+            background-color: var(--primary-color);
+        }
+
+        input:checked + .toggle-slider:before {
+            transform: translateX(26px);
+        }
+
+        .sync-settings-button {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            max-width: 200px;
+            margin-top: -20px;
+        }
+
+        .sync-icon { font-size: 1.2em; }
+
+        .container { max-width: 1200px; margin: 0 auto; }
+        .controls {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            margin-top: 20px;
+        }
+        .card {
+            background-color: var(--background-color);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 15px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            text-align: center;
+        }
+        .card h3 { margin-top: 0; color: var(--primary-color); }
+        .progress-indicator { display: flex; align-items: center; margin: 10px 0; padding: 10px; border-radius: 4px; justify-content: center; }
+        .progress-positive { background-color: rgba(40, 167, 69, 0.1); border-left: 4px solid #28a745; }
+        .progress-neutral { background-color: rgba(255, 193, 7, 0.1); border-left: 4px solid #ffc107; }
+        .progress-negative { background-color: rgba(220, 53, 69, 0.1); border-left: 4px solid #dc3545; }
+        
+        .pr-badge {
+            display: none;
+            background: linear-gradient(135deg, #f39c12, #d35400);
+            color: white;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-weight: bold;
+            text-align: center;
+            font-size: 14px;
+            animation: pulsePr 1.5s infinite;
+            width: 100%;
+            box-sizing: border-box;
+        }
+        @keyframes pulsePr {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.02); }
+            100% { transform: scale(1); }
+        }
+
+        .chart-container { position: relative; height: 300px; width: 100%; }
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 15px; }
+        .stat-card { text-align: center; padding: 5px; background-color: rgba(0,123,255,0.1); border-radius: 4px; }
+        .stat-value { font-size: 24px; font-weight: bold; color: var(--primary-color); }
+        .stat-label { font-size: 14px; color: var(--text-color); }
+        .heatmap-container { padding: 15px; }
+        .heatmap-controls { display: flex; justify-content: center; align-items: center; gap: 15px; margin-bottom: 15px; }
+        .nav-button { padding: 5px 10px; border: 1px solid var(--border-color); background: transparent; color: var(--text-color); border-radius: 4px; cursor: pointer; }
+        .current-period { font-weight: 500; min-width: 150px; text-align: center; }
+        .heatmap-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+        .heatmap-cell { aspect-ratio: 1; border-radius: 4px; cursor: pointer; border: 1px solid var(--border-color); min-height: 30px; position: relative; background-color: rgba(200, 200, 200, 0.1); }
+        .heatmap-cell.today { border: 2px solid var(--primary-color); }
+        .heatmap-header { color: var(--text-color); opacity: 0.8; text-align: center; padding: 4px; font-size: 0.8em; }
+        .day-number { position: absolute; top: 2px; left: 2px; font-size: 0.7em; color: var(--text-color); }
+        .performance-indicators { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; padding: 15px; }
+        .performance-indicator { background: rgba(75, 192, 192, 0.1); border-radius: 8px; padding: 15px; text-align: center; }
+        .indicator-value { font-size: 24px; font-weight: bold; color: var(--primary-color); }
+        .indicator-label { font-size: 14px; color: var(--text-color); margin-top: 5px; }
+        .peaks-valleys { padding: 15px; }
+        .peak-valley-item { display: flex; justify-content: space-between; padding: 8px; margin: 5px 0; border-radius: 4px; background: rgba(75, 192, 192, 0.1); }
+        .peak { border-left: 4px solid #28a745; }
+        .valley { border-left: 4px solid #dc3545; }
+        .report-select { margin: 10px; padding: 5px; border-radius: 4px; background: var(--background-color); color: var(--text-color); border: 1px solid var(--border-color); }
+        .periodic-report { padding: 15px; }
+        .report-section { margin: 10px 0; padding: 10px; background: rgba(75, 192, 192, 0.1); border-radius: 4px; }
+        .correlation-analysis { padding: 15px; }
+        .correlation-item { display: flex; justify-content: space-between; align-items: center; padding: 10px; margin: 5px 0; background: rgba(75, 192, 192, 0.1); border-radius: 4px; }
+        .correlation-value { font-weight: bold; padding: 5px 10px; border-radius: 4px; }
+        .initial-loading {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background-color: var(--background-color); display: flex;
+            flex-direction: column; justify-content: center; align-items: center;
+            z-index: 9999; opacity: 0.5; transition: opacity 0.5s ease-out;
+        }
+        .initial-loading .spinner {
+            width: 50px; height: 50px; border: 5px solid #f3f3f3;
+            border-top: 5px solid var(--primary-color); border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        .setup-modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            background: rgba(0,0,0,0.85); backdrop-filter: blur(5px);
+            display: flex; justify-content: center; align-items: center; z-index: 10000;
+        }
+        .setup-modal-card {
+            background: var(--background-color); border: 1px solid var(--border-color);
+            padding: 25px; border-radius: 12px; max-width: 450px; width: 90%;
+            color: var(--text-color); box-shadow: 0 8px 16px rgba(0,0,0,0.5);
+            box-sizing: border-box;
+        }
+    </style>
+</head>
+<body>
+    <div id="initialLoadingScreen" class="initial-loading">
+        <div class="spinner"></div>
+    </div>
+
+    <div id="setupModal" class="setup-modal-overlay" style="display: none;">
+        <div class="setup-modal-card">
+            <h3>⚙️ Configurazione Iniziale</h3>
+            <p style="font-size: 0.9em; opacity: 0.8;">Inserisci il link del deployment Google Apps Script (exec) per abilitare la sincronizzazione.</p>
+            <div style="margin-bottom: 15px;">
+                <label style="font-size: 0.85em; font-weight: bold;">Link Google Apps Script (exec):</label>
+                <input type="url" id="setupExecUrl" placeholder="https://script.google.com/macros/s/.../exec" required>
+            </div>
+            <button type="button" onclick="salvaExecIniziale()">Conferma e Connetti</button>
+        </div>
+    </div>
+
+    <!-- Modale Popup di Conferma Personalizzato -->
+    <div id="confirmModal" class="confirm-modal-overlay" style="display: none;">
+        <div class="confirm-modal-card">
+            <h3 id="confirmModalTitle" style="margin-top: 0; color: var(--primary-color);">Conferma Azione</h3>
+            <p id="confirmModalText" style="font-size: 0.95em; margin: 15px 0;">Sei sicuro di voler procedere?</p>
+            <div class="confirm-buttons">
+                <button type="button" class="secondary-button" onclick="chiudiModalConferma(false)">Annulla</button>
+                <button type="button" id="confirmModalYesBtn" onclick="chiudiModalConferma(true)">Conferma</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="tabs">
+            <button class="tab active" onclick="openTab('inserimento')">Registra</button>
+            <button class="tab" onclick="openTab('progressi')">Tracker</button>
+            <button class="tab" onclick="openTab('grafico')">Grafici</button>
+            <button class="tab" style="margin-left: 5px;" onclick="openTab('impostazioni')">🔧</button>
+        </div>
+
+        <div id="inserimento" class="tab-content active">
+            <form id="workoutForm">
+                <input type="date" id="data" required>
+                <input type="number" step="any" id="settimana" placeholder="Numero settimana" required>
+                <select id="esercizio" required>
+                    <option value="">Esercizio</option>
+                </select>
+                <input type="number" step="any" id="peso" placeholder="Peso (kg)" required>
+                <input type="number" id="serie" step="any" placeholder="Numero serie" required>
+                <input type="number" id="ripetizioni" step="any" placeholder="Ripetizioni" required>
+                <select id="percezione">
+                    <option value="">Seleziona percezione</option>
+                    <option value="scarsa">Scarsa</option>
+                    <option value="buona">Buona</option>
+                    <option value="ottima">Ottima</option>
+                </select>
+                <textarea id="note" placeholder="Note aggiuntive"></textarea>
+                <div id="volumeCalc">Volume totale: 0 kg</div>
+                <div id="prBadge" class="pr-badge">🔥 NUOVO RECORD PERSONALE (PR)!</div>
+                <button type="submit">Salva</button>
+            </form>
+        </div>
+
+        <div id="progressi" class="tab-content">
+            <div class="filters">
+                <input type="number" id="filterAnno" placeholder="Anno">
+                <input type="number" id="filterSettimana" placeholder="Settimana">
+                <select id="filterEsercizio">
+                    <option value="">Tutti gli esercizi</option>
+                </select>
+                <button onclick="resetFiltri()" class="secondary-button">Reset</button>
+            </div>
+            <table id="progressiTable">
+                <thead>
+                    <tr>
+                        <th>Data</th>
+                        <th>Settimana</th>
+                        <th>Esercizio</th>
+                        <th>Peso</th>
+                        <th>Serie</th>
+                        <th>Ripetizioni</th>
+                        <th>Volume</th>
+                        <th>Percezione</th>
+                        <th>Note</th>
+                        <th>Azioni</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+
+        <div id="grafico" class="tab-content">
+            <div class="container">
+                <div class="controls">
+                    <select id="exerciseSelect">
+                        <option value="">Esercizio</option>
+                    </select>
+                    <select id="viewType">
+                        <option value="week">Settimana</option>
+                        <option value="date">Data</option>
+                    </select>
+                </div>
+                
+                <div class="dashboard-grid">
+                    <div class="card">
+                        <h3>Statistiche Chiave</h3>
+                        <div class="stats-grid" id="keyStats"></div>
+                    </div>
+                    <div class="card">
+                        <h3>Peso Massimo Assoluto</h3>
+                        <div class="chart-container"><canvas id="maxWeightChart"></canvas></div>
+                    </div>
+                    <div class="card">
+                        <h3>Andamento Peso (Medio)</h3>
+                        <div class="chart-container"><canvas id="weightChart"></canvas></div>
+                    </div>
+                    <div class="card">
+                        <h3>Andamento Volume</h3>
+                        <div class="chart-container"><canvas id="volumeChart"></canvas></div>
+                    </div>
+                    <div class="card">
+                        <h3>Analisi Progressi</h3>
+                        <div id="progressAnalysis"></div>
+                    </div>
+                    <div class="card">
+                        <h3>Analisi Avanzata</h3>
+                        <div class="chart-container"><canvas id="advancedChart"></canvas></div>
+                    </div>
+                    <div class="card">
+                        <h3>Distribuzione del Volume</h3>
+                        <div class="chart-container"><canvas id="volumeDistribution"></canvas></div>
+                    </div>
+                    <div class="card">
+                        <h3>Calendario Allenamenti</h3>
+                        <div id="heatmapContainer" class="heatmap-container"></div>
+                    </div>
+                    <div class="card">
+                        <h3>Indicatori di Performance</h3>
+                        <div id="performanceIndicators" class="performance-indicators"></div>
+                    </div>
+                    <div class="card">
+                        <h3>Analisi Picchi e Minimi</h3>
+                        <div id="peaksValleys" class="peaks-valleys"></div>
+                    </div>
+                    <div class="card">
+                        <h3>Report Periodico</h3>
+                        <select id="reportPeriod" class="report-select">
+                            <option value="week">Settimanale</option>
+                            <option value="month">Mensile</option>
+                            <option value="quarter">Trimestrale</option>
+                        </select>
+                        <div id="periodicReport" class="periodic-report"></div>
+                    </div>
+                    <div class="card">
+                        <h3>Analisi Correlazioni</h3>
+                        <div id="correlationAnalysis" class="correlation-analysis"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="impostazioni" class="tab-content">
+            <h2>Impostazioni</h2>
+            <form id="settingsForm" class="settings-form">
+                <div class="settings-group">
+                    <label for="darkModeToggle">Dark Mode OLED</label>
+                    <div class="toggle-switch">
+                        <input type="checkbox" id="darkModeToggle">
+                        <span class="toggle-slider"></span>
+                    </div>
+                </div>
+                
+                <hr style="border: 0.5px solid var(--border-color); width: 100%; margin: 15px 0;">
+                
+                <h3>🌐 Connessione Google Apps Script</h3>
+                <div class="settings-group" style="flex-direction: column; align-items: flex-start;">
+                    <label for="settingsExecUrl">Link Google Apps Script (exec):</label>
+                    <input type="url" id="settingsExecUrl" placeholder="https://script.google.com/macros/s/.../exec" style="margin-top: 5px;">
+                </div>
+                <button type="button" onclick="salvaImpostazioniExec()" style="margin-top: 15px;">Salva Link Exec</button>
+
+                <hr style="border: 0.5px solid var(--border-color); width: 100%; margin: 15px 0;">
+
+                <div class="sync-container" style="margin: 0 auto; width: 100%; box-sizing: border-box;">
+                    <div class="sync-status">
+                        <span id="sync-text">Stato: Sincronizzato</span>
+                        <div id="sync-spinner" class="loading-spinner" style="display: none;"></div>
+                    </div>
+                    <div id="last-sync" style="font-size: 0.8em;">Ultimo aggiornamento: --:--:--</div>
+                </div>
+                <div class="settings-group sync-button-container" style="justify-content: center; margin-top: 15px;">
+                    <button type="button" class="sync-settings-button" onclick="sincronizzaTutto(true)">
+                        Sincronizza Dati <span class="sync-icon">🔄</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+    let workoutsData = JSON.parse(localStorage.getItem('localWorkouts')) || [];
+    let workoutData = workoutsData;
+    let exercisesData = JSON.parse(localStorage.getItem('localExercises')) || [];
+    let lastSyncTime = 0;
+    let isSyncing = false;
+
+    // Gestione Popup di Conferma Personalizzato
+    let confirmCallback = null;
+
+    function mostraModalConferma(titolo, testo, callback) {
+        document.getElementById('confirmModalTitle').textContent = titolo;
+        document.getElementById('confirmModalText').textContent = testo;
+        document.getElementById('confirmModal').style.display = 'flex';
+        confirmCallback = callback;
+    }
+
+    function chiudiModalConferma(risposta) {
+        document.getElementById('confirmModal').style.display = 'none';
+        if (typeof confirmCallback === 'function') {
+            confirmCallback(risposta);
+            confirmCallback = null;
+        }
+    }
+
+    // Exec del deployment Google Apps Script per gli allenamenti (configurabile dalle impostazioni)
+    const EXERCISES_EXEC_URL = 'https://script.google.com/macros/s/AKfycbyzm0wHVjAvCoM78CVWYOe3pEQYP5BYf93RcQKNfcDkMSPUfi6c_rQqRE84wmTsUzDQ/exec';
+
+    function getExecUrl() {
+        return localStorage.getItem('gas_exec_url') || '';
+    }
+
+    function checkEndpointSetup() {
+        const execUrl = getExecUrl();
+        if (!execUrl) {
+            document.getElementById('setupModal').style.display = 'flex';
+        } else {
+            document.getElementById('setupModal').style.display = 'none';
+            const settingsInput = document.getElementById('settingsExecUrl');
+            if (settingsInput) settingsInput.value = execUrl;
+        }
+    }
+
+    function salvaExecIniziale() {
+        const execUrl = document.getElementById('setupExecUrl').value.trim();
+
+        if (!execUrl) {
+            alert('Inserisci il link exec per continuare.');
+            return;
+        }
+
+        localStorage.setItem('gas_exec_url', execUrl);
+        document.getElementById('setupModal').style.display = 'none';
+        const settingsInput = document.getElementById('settingsExecUrl');
+        if (settingsInput) settingsInput.value = execUrl;
+
+        showPopup('Configurazione salvata!');
+        sincronizzaTutto(true);
+    }
+
+    function salvaImpostazioniExec() {
+        const execUrl = document.getElementById('settingsExecUrl').value.trim();
+
+        if (!execUrl) {
+            alert('Inserisci il link exec per continuare.');
+            return;
+        }
+
+        localStorage.setItem('gas_exec_url', execUrl);
+
+        showPopup('Impostazioni aggiornate!');
+        sincronizzaTutto(true);
+    }
+
+    // Lettura dati da Google Apps Script tramite JSONP (evita problemi CORS)
+    function leggiWorkoutsDaExec(url) {
+        return new Promise((resolve, reject) => {
+            const script = document.createElement('script');
+            const timeout = setTimeout(() => {
+                cleanup();
+                reject(new Error('Timeout richiesta dati'));
+            }, 20000);
+            const cleanup = () => {
+                clearTimeout(timeout);
+                script.remove();
+                try { delete window.handleJSONPResponse; } catch(e) { window.handleJSONPResponse = undefined; }
+            };
+
+            window.handleJSONPResponse = (response) => {
+                cleanup();
+                resolve(response);
+            };
+
+            script.onerror = () => {
+                cleanup();
+                reject(new Error('Errore nel caricamento dello script'));
+            };
+
+            script.src = `${url}${url.includes('?') ? '&' : '?'}action=read&callback=handleJSONPResponse&t=${Date.now()}`;
+            document.body.appendChild(script);
+        });
+    }
+
+    // Invio dati a Google Apps Script (create/update/delete) senza preflight CORS
+    async function inviaDatiAExec(payload) {
+        const execUrl = getExecUrl();
+        if (!execUrl) throw new Error('Link exec mancante');
+        await fetch(execUrl, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(payload)
+        });
+    }
+
+    function getChartGridColor() {
+        return document.body.classList.contains('dark-mode') ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.1)';
+    }
+    function getChartTextColor() {
+        return document.body.classList.contains('dark-mode') ? '#ffffff' : '#333333';
+    }
+
+    const formatExerciseDisplay = (str) => {
+        if (!str) return '';
+        return str.replace(/-/g, ' ').split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()).join(' ');
+    };
+
+    const normalizeExerciseValue = (str) => {
+        if (!str) return '';
+        return str.toLowerCase().trim().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
+    };
+
+    function normalizeExercisesDataset(rawData) {
+        let dataset = rawData;
+        if (dataset && !Array.isArray(dataset) && typeof dataset === 'object' && dataset.data !== undefined) {
+            dataset = dataset.data;
+        }
+        if (Array.isArray(dataset)) {
+            if (dataset.length > 0 && dataset[0] && typeof dataset[0] === 'object' && dataset[0].json) {
+                return normalizeExercisesDataset(dataset[0].json);
+            }
+            if (dataset.length > 0 && dataset.every(item => typeof item === 'string')) {
+                return { Esercizi: dataset };
+            }
+            return null;
+        }
+        if (!dataset || typeof dataset !== 'object') return null;
+
+        const cleaned = {};
+        Object.entries(dataset).forEach(([categoria, esercizi]) => {
+            if (['status', 'message', 'success'].includes(categoria)) return;
+            if (!Array.isArray(esercizi) || esercizi.length === 0) return;
+            cleaned[categoria] = esercizi;
+        });
+        return Object.keys(cleaned).length > 0 ? cleaned : null;
+    }
+
+    function getExercisesDataset(rawData) {
+        const dataset = normalizeExercisesDataset(rawData);
+        if (dataset) return dataset;
+        try {
+            const cached = localStorage.getItem('localExercises');
+            if (cached) return normalizeExercisesDataset(JSON.parse(cached));
+        } catch(e) {}
+        return null;
+    }
+
+    function popolaSelectEsercizi(dataEsercizi) {
+        const select = document.getElementById('esercizio');
+        if (!select) return;
+
+        select.innerHTML = '<option value="">Esercizio</option>';
+        const dataset = getExercisesDataset(dataEsercizi);
+
+        if (dataset) {
+            Object.entries(dataset).forEach(([categoria, esercizi]) => {
+                if (!Array.isArray(esercizi) || esercizi.length === 0) return;
+                const optgroup = document.createElement('optgroup');
+                optgroup.label = categoria;
+
+                esercizi.forEach(exercise => {
+                    const option = document.createElement('option');
+                    option.value = normalizeExerciseValue(exercise);
+                    option.textContent = formatExerciseDisplay(exercise);
+                    optgroup.appendChild(option);
+                });
+                select.appendChild(optgroup);
+            });
+        }
+    }
+
+    function populateTrackerFilterSelect() {
+        const filterSelect = document.getElementById('filterEsercizio');
+        if (!filterSelect) return;
+
+        filterSelect.innerHTML = '<option value="">Tutti gli esercizi</option>';
+        const dataset = getExercisesDataset(exercisesData);
+        const executedExercises = new Set(workoutsData.map(w => w.esercizio));
+
+        if (dataset) {
+            Object.entries(dataset).forEach(([categoria, esercizi]) => {
+                if (!Array.isArray(esercizi) || esercizi.length === 0) return;
+                
+                let groupHasValidExercises = false;
+                const optgroup = document.createElement('optgroup');
+                optgroup.label = categoria;
+
+                esercizi.forEach(exercise => {
+                    const normVal = normalizeExerciseValue(exercise);
+                    if (executedExercises.has(normVal)) {
+                        const option = document.createElement('option');
+                        option.value = normVal;
+                        option.textContent = formatExerciseDisplay(exercise);
+                        optgroup.appendChild(option);
+                        groupHasValidExercises = true;
+                    }
+                });
+
+                if (groupHasValidExercises) {
+                    filterSelect.appendChild(optgroup);
+                }
+            });
+        }
+    }
+
+    function populateExerciseSelect() {
+        const select = document.getElementById('exerciseSelect');
+        if (!select) return;
+
+        select.innerHTML = '<option value="">Esercizio</option>';
+        const dataset = getExercisesDataset(exercisesData);
+        const executedExercises = new Set(workoutsData.map(w => w.esercizio));
+
+        if (dataset) {
+            Object.entries(dataset).forEach(([categoria, esercizi]) => {
+                if (!Array.isArray(esercizi) || esercizi.length === 0) return;
+                
+                let groupHasValidExercises = false;
+                const optgroup = document.createElement('optgroup');
+                optgroup.label = categoria;
+
+                esercizi.forEach(exercise => {
+                    const normVal = normalizeExerciseValue(exercise);
+                    if (executedExercises.has(normVal)) {
+                        const option = document.createElement('option');
+                        option.value = normVal;
+                        option.textContent = formatExerciseDisplay(exercise);
+                        optgroup.appendChild(option);
+                        groupHasValidExercises = true;
+                    }
+                });
+
+                if (groupHasValidExercises) {
+                    select.appendChild(optgroup);
+                }
+            });
+        }
+        
+        select.removeEventListener('change', updateDashboard);
+        select.addEventListener('change', updateDashboard);
+        const viewTypeEl = document.getElementById('viewType');
+        if(viewTypeEl) {
+            viewTypeEl.removeEventListener('change', updateDashboard);
+            viewTypeEl.addEventListener('change', updateDashboard);
+        }
+    }
+
+    async function caricaEserciziLocaliOCloud(forceSync = false) {
+        if (exercisesData && exercisesData.length > 0) {
+            popolaSelectEsercizi(exercisesData);
+            populateTrackerFilterSelect();
+            populateExerciseSelect();
+        }
+
+        try {
+            const result = await new Promise((resolve, reject) => {
+                const xhr = new XMLHttpRequest();
+                xhr.open('GET', `${EXERCISES_EXEC_URL}?t=${Date.now()}`, true);
+                xhr.onload = function() {
+                    if (xhr.status === 200) {
+                        try {
+                            resolve(JSON.parse(xhr.responseText));
+                        } catch (e) {
+                            reject(e);
+                        }
+                    } else {
+                        reject(new Error('Errore nella richiesta esercizi: ' + xhr.status));
+                    }
+                };
+                xhr.onerror = () => reject(new Error('Errore nella richiesta esercizi'));
+                xhr.send();
+            });
+
+            const dataset = getExercisesDataset(result);
+            if (dataset) {
+                exercisesData = dataset;
+                localStorage.setItem('localExercises', JSON.stringify(exercisesData));
+                popolaSelectEsercizi(exercisesData);
+                populateTrackerFilterSelect();
+                populateExerciseSelect();
+            }
+        } catch (error) {
+            console.warn('Exec esercizi non raggiungibile, uso la cache locale.', error);
+        }
+    }
+
+    function formatItalianDateTime(date) {
+        return date.toLocaleString('it-IT', { timeZone: 'Europe/Rome', hour12: false, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    }
+
+    function updateSyncStatus(status) {
+        const syncTexts = document.querySelectorAll('#sync-text');
+        const lastSyncs = document.querySelectorAll('#last-sync');
+        const spinners = document.querySelectorAll('#sync-spinner');
+        
+        if (status === 'syncing') {
+            syncTexts.forEach(text => text.innerHTML = 'Sincronizzazione...');
+            spinners.forEach(s => { s.style.display = 'inline-block'; s.classList.add('active'); });
+        } else if (status === 'success') {
+            syncTexts.forEach(text => text.innerHTML = 'Stato: Sincronizzato');
+            spinners.forEach(s => { s.style.display = 'none'; s.classList.remove('active'); });
+            lastSyncs.forEach(ls => ls.innerHTML = 'Ultimo aggiornamento: ' + formatItalianDateTime(new Date()));
+        }
+    }
+
+    async function sincronizzaTutto(forceSync = false) {
+        const execUrl = getExecUrl();
+        if (!execUrl) {
+            checkEndpointSetup();
+            return;
+        }
+
+        if (isSyncing) return;
+        const now = Date.now();
+        if (!forceSync && now - lastSyncTime < 60000) return;
+
+        try {
+            isSyncing = true;
+            updateSyncStatus('syncing');
+
+            const result = await leggiWorkoutsDaExec(execUrl);
+            let listaWorkouts = null;
+            if (result && result.success && Array.isArray(result.workouts)) {
+                listaWorkouts = result.workouts;
+            } else if (Array.isArray(result)) {
+                listaWorkouts = result;
+            } else if (result && Array.isArray(result.data)) {
+                listaWorkouts = result.data;
+            }
+
+            if (listaWorkouts) {
+                workoutsData = listaWorkouts;
+                workoutData = workoutsData;
+                localStorage.setItem('localWorkouts', JSON.stringify(workoutsData));
+            }
+
+            await caricaEserciziLocaliOCloud(true);
+
+            lastSyncTime = now;
+            updateSyncStatus('success');
+            popolaTabellaProgressi(workoutsData);
+            populateTrackerFilterSelect();
+            populateExerciseSelect();
+            if (typeof updateDashboard === 'function') updateDashboard();
+        } catch (error) {
+            console.warn('Sincronizzazione con Google Apps Script non riuscita, uso la cache locale.', error);
+            updateSyncStatus('success');
+            popolaTabellaProgressi(workoutsData);
+        } finally {
+            isSyncing = false;
+        }
+    }
+
+    function getLastWorkout(exercise) {
+        if (!workoutsData || workoutsData.length === 0) return null;
+        return [...workoutsData].reverse().find(workout => workout.esercizio === exercise);
+    }
+
+    function populateLastWorkoutData(exercise) {
+        const lastWorkout = getLastWorkout(exercise);
+        if (lastWorkout) {
+            document.getElementById('peso').value = lastWorkout.peso;
+            document.getElementById('serie').value = lastWorkout.serie;
+            document.getElementById('ripetizioni').value = lastWorkout.ripetizioni;
+            calcolaVolume();
+        }
+    }
+
+    function checkPersonalRecord() {
+        const esercizioSelezionato = document.getElementById('esercizio').value;
+        const pesoCorrente = parseFloat(document.getElementById('peso').value) || 0;
+        const prBadge = document.getElementById('prBadge');
+
+        if (!esercizioSelezionato || pesoCorrente <= 0) {
+            prBadge.style.display = 'none';
+            return;
+        }
+
+        const recordStorico = workoutsData
+            .filter(w => w.esercizio === esercizioSelezionato)
+            .reduce((max, w) => Math.max(max, parseFloat(w.peso) || 0), 0);
+
+        if (pesoCorrente > recordStorico && recordStorico > 0) {
+            prBadge.style.display = 'block';
+            prBadge.textContent = `🔥 NUOVO RECORD PERSONALE! (Precedente: ${recordStorico} kg)`;
+        } else {
+            prBadge.style.display = 'none';
+        }
+    }
+
+    async function salvaDati(event) {
+        event.preventDefault();
+        const form = document.getElementById('workoutForm');
+        const mode = form.dataset.mode || 'create';
+        const recordId = form.dataset.recordId || crypto.randomUUID();
+
+        const eventData = {
+            id: recordId,
+            data: document.getElementById('data').value,
+            settimana: document.getElementById('settimana').value,
+            esercizio: document.getElementById('esercizio').value,
+            peso: document.getElementById('peso').value,
+            serie: document.getElementById('serie').value,
+            ripetizioni: document.getElementById('ripetizioni').value,
+            volume: calcolaVolume(),
+            percezione: document.getElementById('percezione').value,
+            note: document.getElementById('note').value,
+            updated_at: formatItalianDateTime(new Date())
+        };
+
+        if (mode === 'update') {
+            const index = workoutsData.findIndex(w => w.id === recordId);
+            if (index !== -1) workoutsData[index] = eventData;
+        } else {
+            workoutsData.push(eventData);
+        }
+        
+        workoutData = workoutsData;
+        localStorage.setItem('localWorkouts', JSON.stringify(workoutsData));
+
+        // Payload compatibile con il doPost di Google Apps Script
+        const payloadEvent = {
+            data: eventData.data,
+            settimana: eventData.settimana,
+            esercizio: eventData.esercizio,
+            peso: eventData.peso,
+            serie: eventData.serie,
+            ripetizioni: eventData.ripetizioni,
+            volume: eventData.volume,
+            percezione: eventData.percezione,
+            note: eventData.note
+        };
+        if (mode === 'update') payloadEvent.id = recordId;
+
+        let inviatoAlServer = false;
+        if (getExecUrl()) {
+            try {
+                await inviaDatiAExec({ action: mode, event: payloadEvent });
+                inviatoAlServer = true;
+                showPopup(mode === 'update' ? 'Dati aggiornati con successo!' : 'Salvato con successo!');
+            } catch (error) {
+                showPopup('Salvato offline!');
+            }
+        } else {
+            showPopup('Salvato offline (link exec mancante)!');
+        }
+
+        form.reset();
+        form.dataset.mode = 'create';
+        delete form.dataset.recordId;
+        const submitButton = form.querySelector('button[type="submit"]');
+        if (submitButton) submitButton.textContent = 'Salva';
+        document.getElementById('volumeCalc').textContent = 'Volume totale: 0 kg';
+        document.getElementById('prBadge').style.display = 'none';
+        const today = new Date();
+        today.setHours(12);
+        document.getElementById('data').valueAsDate = today;
+        popolaTabellaProgressi(workoutsData);
+        populateTrackerFilterSelect();
+        populateExerciseSelect();
+        if (typeof updateDashboard === 'function') updateDashboard();
+        if (inviatoAlServer) await sincronizzaTutto(true);
+    }
+
+    function calcolaVolume() {
+        const peso = parseFloat(document.getElementById('peso').value) || 0;
+        const serie = parseInt(document.getElementById('serie').value) || 0;
+        const ripetizioni = parseInt(document.getElementById('ripetizioni').value) || 0;
+        const volume = peso * serie * ripetizioni;
+        document.getElementById('volumeCalc').textContent = `Volume totale: ${volume} kg`;
+        checkPersonalRecord();
+        return volume;
+    }
+
+    function popolaTabellaProgressi(dati) {
+        const tbody = document.querySelector('#progressiTable tbody');
+        if (!tbody) return;
+        tbody.innerHTML = '';
+        if (!Array.isArray(dati)) return;
+        
+        [...dati].reverse().forEach(row => {
+            const tr = document.createElement('tr');
+            tr.dataset.id = row.id;
+            
+            const percezioneVal = (!row.percezione || row.percezione === 'null' || row.percezione === 'undefined') ? '' : row.percezione;
+            const noteVal = (!row.note || row.note === 'null' || row.note === 'undefined') ? '' : row.note;
+
+            tr.innerHTML = `
+                <td data-label="Data">${formatDate(row.data)}</td>
+                <td data-label="Settimana">${row.settimana}</td>
+                <td data-label="Esercizio">${formatExerciseDisplay(row.esercizio)}</td>
+                <td data-label="Peso">${row.peso}</td>
+                <td data-label="Serie">${row.serie}</td>
+                <td data-label="Ripetizioni">${row.ripetizioni}</td>
+                <td data-label="Volume">${row.volume}</td>
+                <td data-label="Percezione">${percezioneVal}</td>
+                <td data-label="Note">${noteVal}</td>
+                <td data-label="Azioni">
+                    <button onclick="confermaModificaRecord(this)" class="btn-modifica">✏️</button>
+                    <button onclick="confermaEliminaRecord(this)" class="btn-elimina">🗑️</button>
+                </td>
+            `;
+            tbody.appendChild(tr);
+        });
+    }
+
+    function formatDate(dateString) {
+        if (!dateString) return '';
+        if (/^\d{2}\/\d{2}\/\d{4}$/.test(dateString)) return dateString;
+        const date = new Date(dateString);
+        if (isNaN(date.getTime())) return dateString;
+        return `${date.getDate().toString().padStart(2, '0')}/${(date.getMonth() + 1).toString().padStart(2, '0')}/${date.getFullYear()}`;
+    }
+
+    function confermaModificaRecord(button) {
+        mostraModalConferma("Modifica Allenamento", "Vuoi procedere con la modifica di questo record?", function(confermato) {
+            if (confermato) {
+                modificaRecord(button);
+            }
+        });
+    }
+
+    function modificaRecord(button) {
+        const row = button.closest('tr');
+        const cells = row.cells;
+        const recordId = row.dataset.id;
+        
+        const [day, month, year] = cells[0].textContent.split('/');
+        document.getElementById('data').value = `${year}-${month}-${day}`;
+        document.getElementById('settimana').value = cells[1].textContent;
+        document.getElementById('esercizio').value = normalizeExerciseValue(cells[2].textContent);
+        document.getElementById('peso').value = cells[3].textContent;
+        document.getElementById('serie').value = cells[4].textContent;
+        document.getElementById('ripetizioni').value = cells[5].textContent;
+        document.getElementById('percezione').value = cells[7].textContent;
+        document.getElementById('note').value = cells[8].textContent;
+
+        calcolaVolume();
+        openTab('inserimento');
+        const form = document.getElementById('workoutForm');
+        form.dataset.mode = 'update';
+        form.dataset.recordId = recordId;
+        form.querySelector('button[type="submit"]').textContent = 'Aggiorna';
+    }
+
+    function confermaEliminaRecord(button) {
+        mostraModalConferma("Elimina Allenamento", "Sei sicuro di voler eliminare questo record? L'operazione è irreversibile.", function(confermato) {
+            if (confermato) {
+                eliminaRecord(button);
+            }
+        });
+    }
+
+    async function eliminaRecord(button) {
+        const row = button.closest('tr');
+        const recordId = row.dataset.id;
+        workoutsData = workoutsData.filter(w => w.id !== recordId);
+        workoutData = workoutsData;
+        localStorage.setItem('localWorkouts', JSON.stringify(workoutsData));
+        row.remove();
+        populateTrackerFilterSelect();
+        populateExerciseSelect();
+
+        if (getExecUrl()) {
+            try {
+                await inviaDatiAExec({ action: 'delete', event: { id: recordId } });
+                showPopup('Eliminato!');
+                await sincronizzaTutto(true);
+            } catch (error) {
+                showPopup('Eliminato offline!');
+            }
+        } else {
+            showPopup('Eliminato offline (link exec mancante)!');
+        }
+    }
+
+    function openTab(tabName) {
+        const tabs = document.getElementsByClassName('tab');
+        const tabContents = document.getElementsByClassName('tab-content');
+
+        for (let i = 0; i < tabs.length; i++) {
+            tabs[i].classList.remove('active');
+            tabContents[i].classList.remove('active');
+        }
+
+        const targetTab = document.getElementById(tabName);
+        if (targetTab) targetTab.classList.add('active');
+        
+        const targetBtn = document.querySelector(`.tab[onclick="openTab('${tabName}')"]`);
+        if (targetBtn) targetBtn.classList.add('active');
+
+        if (tabName === 'grafico') {
+            loadData();
+        } else if (tabName === 'progressi') {
+            popolaTabellaProgressi(workoutsData);
+            populateTrackerFilterSelect();
+        }
+    }
+
+    function updateThemeColor() {
+        const meta = document.getElementById('themeColorMeta');
+        if (meta) {
+            meta.setAttribute('content', document.body.classList.contains('dark-mode') ? '#000000' : '#ffffff');
+        }
+    }
+
+    function toggleDarkMode() {
+        const isDarkMode = !document.body.classList.contains('dark-mode');
+        document.body.classList.toggle('dark-mode', isDarkMode);
+        localStorage.setItem('darkMode', isDarkMode);
+        updateThemeColor();
+        if (typeof updateDashboard === 'function') updateDashboard();
+    }
+
+    function showPopup(message, duration = 3000) {
+        const existingPopup = document.querySelector('.popup');
+        if (existingPopup) existingPopup.remove();
+
+        const popup = document.createElement('div');
+        popup.className = 'popup';
+        popup.textContent = message;
+        document.body.appendChild(popup);
+        popup.style.display = 'block';
+
+        setTimeout(() => {
+            popup.classList.add('hiding');
+            setTimeout(() => popup.remove(), 300);
+        }, duration);
+    }
+
+    function filtraProgressi() {
+        const anno = document.getElementById('filterAnno').value;
+        const settimana = document.getElementById('filterSettimana').value;
+        const esercizio = document.getElementById('filterEsercizio').value;
+
+        let datiFiltrati = [...workoutsData];
+        if (anno) {
+            datiFiltrati = datiFiltrati.filter(row => row.data.includes(anno));
+        }
+        if (settimana) {
+            datiFiltrati = datiFiltrati.filter(row => row.settimana.toString() === settimana);
+        }
+        if (esercizio) {
+            datiFiltrati = datiFiltrati.filter(row => row.esercizio === esercizio);
+        }
+        popolaTabellaProgressi(datiFiltrati);
+    }
+
+    function resetFiltri() {
+        document.getElementById('filterAnno').value = '';
+        document.getElementById('filterSettimana').value = '';
+        document.getElementById('filterEsercizio').value = '';
+        popolaTabellaProgressi(workoutsData);
+    }
+
+    document.addEventListener('DOMContentLoaded', async function() {
+        checkEndpointSetup();
+        popolaSelectEsercizi(exercisesData);
+        populateTrackerFilterSelect();
+        populateExerciseSelect();
+        await caricaEserciziLocaliOCloud();
+        if (getExecUrl()) {
+            await sincronizzaTutto(true);
+        }
+        
+        const today = new Date();
+        today.setHours(12);
+        document.getElementById('data').valueAsDate = today;
+
+        if (localStorage.getItem('darkMode') === 'true') {
+            document.body.classList.add('dark-mode');
+            document.getElementById('darkModeToggle').checked = true;
+        }
+        updateThemeColor();
+        document.getElementById('darkModeToggle').addEventListener('change', toggleDarkMode);
+
+        document.getElementById('esercizio').addEventListener('change', function(e) {
+            if (e.target.value) {
+                populateLastWorkoutData(e.target.value);
+                checkPersonalRecord();
+            }
+        });
+
+        popolaTabellaProgressi(workoutsData);
+        loadData();
+
+        // Filtri tracker applicati automaticamente
+        ['filterAnno', 'filterSettimana'].forEach(id => {
+            document.getElementById(id).addEventListener('input', filtraProgressi);
+        });
+        document.getElementById('filterEsercizio').addEventListener('change', filtraProgressi);
+
+        document.getElementById('workoutForm').addEventListener('submit', salvaDati);
+        ['peso', 'serie', 'ripetizioni'].forEach(id => {
+            document.getElementById(id).addEventListener('input', calcolaVolume);
+        });
+
+        // Sincronizzazione automatica ogni 5 minuti
+        setInterval(() => {
+            if (!document.hidden && !isSyncing && getExecUrl()) {
+                sincronizzaTutto(false);
+            }
+        }, 300000);
+
+        // Service worker per installazione PWA / schermo intero
+        if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+            navigator.serviceWorker.register('sw.js').catch(() => {});
+        }
+    });
+    </script>
+
+    <script>
+        document.getElementById('reportPeriod').addEventListener('change', () => {
+            const filteredData = filterData();
+            if (filteredData.length > 0) generatePeriodicReport(filteredData);
+        });
+
+        function loadData() {
+            const loadingScreen = document.getElementById('initialLoadingScreen');
+            try {
+                if (workoutsData && workoutsData.length > 0) {
+                    workoutData = workoutsData;
+                    populateExerciseSelect();
+                    populateTrackerFilterSelect();
+                } else {
+                    const keyStatsEl = document.getElementById('keyStats');
+                    if(keyStatsEl) keyStatsEl.innerHTML = '<p>Nessun dato disponibile. Registra alcuni allenamenti.</p>';
+                }
+            } catch (error) {
+                console.error('Errore in loadData:', error);
+            } finally {
+                if (loadingScreen) {
+                    loadingScreen.style.opacity = '0';
+                    setTimeout(() => loadingScreen.style.display = 'none', 500);
+                }
+            }
+        }
+
+        function filterData() {
+            const exercise = document.getElementById('exerciseSelect').value;
+            if (!exercise || !workoutsData || !Array.isArray(workoutsData)) return [];
+
+            let filteredData = workoutsData
+                .filter(workout => workout.esercizio === exercise)
+                .map(workout => ({
+                    ...workout,
+                    peso: Number(workout.peso),
+                    volume: Number(workout.volume),
+                    data: workout.data
+                }));
+
+            filteredData.sort((a, b) => parseDate(a.data) - parseDate(b.data));
+            return filteredData;
+        }
+
+        function calculateKeyStats(data) {
+            const initialWeight = parseFloat(data[0].peso);
+            const latestWeight = parseFloat(data[data.length - 1].peso);
+            const maxWeight = Math.max(...data.map(w => parseFloat(w.peso)));
+            const totalVolume = data.reduce((sum, w) => sum + parseFloat(w.volume), 0);
+            const averageVolume = totalVolume / data.length;
+            const weightImprovement = initialWeight !== 0 ? ((latestWeight - initialWeight) / initialWeight * 100).toFixed(2) : 0;
+            return { sessionsCount: data.length, maxWeight, weightImprovement, averageVolume };
+        }
+
+        function updateKeyStats(stats) {
+            const keyStatsContainer = document.getElementById('keyStats');
+            if(!keyStatsContainer) return;
+            keyStatsContainer.innerHTML = `
+                <div class="stat-card"><div class="stat-value">${stats.sessionsCount}</div><div class="stat-label">Sessioni Totali</div></div>
+                <div class="stat-card"><div class="stat-value">${stats.maxWeight} kg</div><div class="stat-label">Peso Massimo</div></div>
+                <div class="stat-card"><div class="stat-value">${stats.weightImprovement}%</div><div class="stat-label">Miglioramento Peso</div></div>
+                <div class="stat-card"><div class="stat-value">${Math.round(stats.averageVolume)} kg</div><div class="stat-label">Volume Medio</div></div>
+            `;
+        }
+
+        function createWeightChart(data) {
+            const existingChart = Chart.getChart('weightChart');
+            if (existingChart) existingChart.destroy();
+
+            const viewType = document.getElementById('viewType').value;
+            const groupedData = viewType === 'week' ? groupByWeek(data) : data;
+            const maxWeight = Math.max(...groupedData.map(w => Number(w.peso)));
+            const padding = maxWeight * 0.1;
+
+            const ctx = document.getElementById('weightChart').getContext('2d');
+            new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: groupedData.map(w => viewType === 'week' ? w.settimana : formatDate(w.data)),
+                    datasets: [{ label: 'Peso Medio (kg)', data: groupedData.map(w => Number(w.peso)), borderColor: 'rgb(75, 192, 192)', tension: 0.1, pointRadius: 5 }]
+                },
+                options: { 
+                    responsive: true, 
+                    maintainAspectRatio: false, 
+                    animation: { duration: 600, easing: 'easeOutQuart' },
+                    scales: { 
+                        y: { 
+                            beginAtZero: false, 
+                            max: maxWeight + padding,
+                            grid: { color: getChartGridColor() },
+                            ticks: { color: getChartTextColor() }
+                        },
+                        x: {
+                            grid: { color: getChartGridColor() },
+                            ticks: { color: getChartTextColor() }
+                        }
+                    } 
+                }
+            });
+        }
+
+        function createMaxWeightChart(data) {
+            const existingChart = Chart.getChart('maxWeightChart');
+            if (existingChart) existingChart.destroy();
+
+            const viewType = document.getElementById('viewType').value;
+            const groupedData = viewType === 'week' ? groupByWeekMax(data) : data;
+            const maxWeight = Math.max(...groupedData.map(w => Number(w.peso)));
+            const padding = maxWeight * 0.1;
+
+            const ctx = document.getElementById('maxWeightChart').getContext('2d');
+            new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: groupedData.map(w => viewType === 'week' ? w.settimana : formatDate(w.data)),
+                    datasets: [{ label: 'Peso Massimo (kg)', data: groupedData.map(w => Number(w.peso)), borderColor: 'rgb(255, 159, 64)', backgroundColor: 'rgba(255, 159, 64, 0.2)', tension: 0.1, pointRadius: 5, fill: true }]
+                },
+                options: { 
+                    responsive: true, 
+                    maintainAspectRatio: false, 
+                    animation: { duration: 600, easing: 'easeOutQuart' },
+                    scales: { 
+                        y: { 
+                            beginAtZero: false, 
+                            max: maxWeight + padding,
+                            grid: { color: getChartGridColor() },
+                            ticks: { color: getChartTextColor() }
+                        },
+                        x: {
+                            grid: { color: getChartGridColor() },
+                            ticks: { color: getChartTextColor() }
+                        }
+                    } 
+                }
+            });
+        }
+
+        function createVolumeChart(data) {
+            const existingChart = Chart.getChart('volumeChart');
+            if (existingChart) existingChart.destroy();
+
+            const viewType = document.getElementById('viewType').value;
+            const groupedData = viewType === 'week' ? groupByWeek(data) : data;
+            const maxVolume = Math.max(...groupedData.map(w => Number(w.volume)));
+            const padding = maxVolume * 0.1;
+
+            const ctx = document.getElementById('volumeChart').getContext('2d');
+            new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: groupedData.map(w => viewType === 'week' ? w.settimana : formatDate(w.data)),
+                    datasets: [{ label: 'Volume (kg)', data: groupedData.map(w => Number(w.volume)), backgroundColor: 'rgba(75, 192, 192, 0.6)' }]
+                },
+                options: { 
+                    responsive: true, 
+                    maintainAspectRatio: false, 
+                    animation: { duration: 600, easing: 'easeOutQuart' },
+                    scales: { 
+                        y: { 
+                            beginAtZero: true, 
+                            max: maxVolume + padding,
+                            grid: { color: getChartGridColor() },
+                            ticks: { color: getChartTextColor() }
+                        },
+                        x: {
+                            grid: { color: getChartGridColor() },
+                            ticks: { color: getChartTextColor() }
+                        }
+                    } 
+                }
+            });
+        }
+
+        function analyzeProgress(data) {
+            let analysis = '';
+            const latestWeight = parseFloat(data[data.length - 1].peso);
+            const initialWeight = parseFloat(data[0].peso);
+            const weightChange = latestWeight - initialWeight;
+            
+            if (weightChange > 0) {
+                analysis += `<div class="progress-indicator progress-positive">Progresso positivo: +${weightChange.toFixed(2)} kg</div>`;
+            } else if (weightChange < 0) {
+                analysis += `<div class="progress-indicator progress-negative">Diminuzione del peso: ${weightChange.toFixed(2)} kg</div>`;
+            } else {
+                analysis += `<div class="progress-indicator progress-neutral">Nessun cambiamento significativo nel peso</div>`;
+            }
+
+            const startDate = parseDate(data[0].data);
+            const endDate = parseDate(data[data.length - 1].data);
+            const daysDiff = Math.round((endDate - startDate) / (1000 * 60 * 60 * 24));
+            
+            let timeAnalysis = '';
+            if (daysDiff > 30) {
+                const months = Math.floor(daysDiff / 30);
+                const remainingDays = daysDiff % 30;
+                timeAnalysis = `${months} ${months === 1 ? 'mese' : 'mesi'}`;
+                if (remainingDays > 0) timeAnalysis += ` e ${remainingDays} giorni`;
+            } else {
+                timeAnalysis = `${daysDiff} ${daysDiff === 1 ? 'giorno' : 'giorni'}`;
+            }
+
+            analysis += `<div class="progress-indicator progress-neutral">Tempo trascorso: ${timeAnalysis}</div>`;
+            const progressAnalysisEl = document.getElementById('progressAnalysis');
+            if(progressAnalysisEl) progressAnalysisEl.innerHTML = analysis;
+        }
+
+        function createAdvancedVisualizations(data) {
+            const existingChart = Chart.getChart('advancedChart');
+            if (existingChart) existingChart.destroy();
+
+            const ctx = document.getElementById('advancedChart').getContext('2d');
+            const viewType = document.getElementById('viewType').value;
+            const groupedData = viewType === 'week' ? groupByWeek(data) : data;
+
+            const maxX = Math.max(...groupedData.map(d => Number(d.peso))) * 1.1;
+            const maxY = Math.max(...groupedData.map(d => Number(d.volume))) * 1.1;
+
+            new Chart(ctx, {
+                type: 'scatter',
+                data: {
+                    datasets: [{
+                        label: 'Relazione Peso-Volume',
+                        data: groupedData.map(d => ({
+                            x: Number(d.peso),
+                            y: Number(d.volume),
+                            date: viewType === 'week' ? d.settimana : formatDate(d.data)
+                        })),
+                        backgroundColor: 'rgba(75, 192, 192, 0.6)'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    animation: { duration: 600, easing: 'easeOutQuart' },
+                    scales: {
+                        x: { 
+                            max: maxX,
+                            grid: { color: getChartGridColor() },
+                            ticks: { color: getChartTextColor() }
+                        },
+                        y: { 
+                            max: maxY,
+                            grid: { color: getChartGridColor() },
+                            ticks: { color: getChartTextColor() }
+                        }
+                    }
+                }
+            });
+        }
+
+        function analyzeVolumeDistribution(data) {
+            const existingChart = Chart.getChart('volumeDistribution');
+            if (existingChart) existingChart.destroy();
+
+            const viewType = document.getElementById('viewType').value;
+            const groupedData = viewType === 'week' ? groupByWeek(data) : data;
+            const maxVolume = Math.max(...groupedData.map(d => Number(d.volume)));
+            const padding = maxVolume * 0.1;
+
+            new Chart(document.getElementById('volumeDistribution').getContext('2d'), {
+                type: 'bar',
+                data: {
+                    labels: groupedData.map(d => viewType === 'week' ? d.settimana : formatDate(d.data)),
+                    datasets: [{
+                        label: 'Volume Totale',
+                        data: groupedData.map(d => Number(d.volume)),
+                        backgroundColor: 'rgba(75, 192, 192, 0.6)',
+                        type: 'bar'
+                    }, {
+                        label: 'Media Mobile',
+                        data: calculateMovingAverage(groupedData.map(d => Number(d.volume)), 3),
+                        borderColor: 'rgba(255, 99, 132, 1)',
+                        type: 'line',
+                        fill: false
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    animation: { duration: 600, easing: 'easeOutQuart' },
+                    scales: { 
+                        y: { 
+                            beginAtZero: true, 
+                            max: maxVolume + padding,
+                            grid: { color: getChartGridColor() },
+                            ticks: { color: getChartTextColor() }
+                        },
+                        x: {
+                            grid: { color: getChartGridColor() },
+                            ticks: { color: getChartTextColor() }
+                        }
+                    }
+                }
+            });
+        }
+
+        function calculateMovingAverage(data, window) {
+            const result = [];
+            for (let i = 0; i < data.length; i++) {
+                const start = Math.max(0, i - window + 1);
+                const values = data.slice(start, i + 1);
+                result.push(values.reduce((a, b) => a + b, 0) / values.length);
+            }
+            return result;
+        }
+
+        function createHeatMap(data) {
+            const container = document.getElementById('heatmapContainer');
+            if(!container) return;
+            container.innerHTML = `
+                <div class="heatmap-controls">
+                    <button class="nav-button" id="prevMonth">&lt;</button>
+                    <span id="currentPeriod" class="current-period"></span>
+                    <button class="nav-button" id="nextMonth">&gt;</button>
+                </div>
+                <div class="heatmap-grid" id="heatmapGrid"></div>
+            `;
+
+            let currentDate = new Date();
+            function updateCalendar(date) {
+                const grid = document.getElementById('heatmapGrid');
+                if(!grid) return;
+                grid.innerHTML = '';
+                
+                const monthYear = date.toLocaleString('it-IT', { month: 'long', year: 'numeric' });
+                document.getElementById('currentPeriod').textContent = monthYear.charAt(0).toUpperCase() + monthYear.slice(1);
+
+                const workoutsByDate = {};
+                data.forEach(workout => {
+                    let workoutDate = workout.data;
+                    if (!workoutDate.includes('/')) {
+                        const d = new Date(workoutDate);
+                        workoutDate = `${d.getDate().toString().padStart(2, '0')}/${(d.getMonth() + 1).toString().padStart(2, '0')}/${d.getFullYear()}`;
+                    }
+                    workoutsByDate[workoutDate] = { volume: Number(workout.volume) };
+                });
+
+                ['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'].forEach(day => {
+                    const header = document.createElement('div');
+                    header.className = 'heatmap-header';
+                    header.textContent = day;
+                    grid.appendChild(header);
+                });
+
+                const firstDay = new Date(date.getFullYear(), date.getMonth(), 1);
+                let startDay = firstDay.getDay() - 1;
+                if (startDay === -1) startDay = 6;
+
+                for (let i = 0; i < startDay; i++) {
+                    const emptyCell = document.createElement('div');
+                    emptyCell.className = 'heatmap-cell empty';
+                    grid.appendChild(emptyCell);
+                }
+
+                const daysInMonth = new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
+                const today = new Date();
+
+                for (let day = 1; day <= daysInMonth; day++) {
+                    const currentDay = new Date(date.getFullYear(), date.getMonth(), day);
+                    const dateStr = `${day.toString().padStart(2, '0')}/${(date.getMonth() + 1).toString().padStart(2, '0')}/${date.getFullYear()}`;
+                    const cell = document.createElement('div');
+                    cell.className = 'heatmap-cell';
+
+                    if (today.toDateString() === currentDay.toDateString()) cell.classList.add('today');
+                    if (workoutsByDate[dateStr]) {
+                        const intensity = workoutsByDate[dateStr].volume;
+                        const maxVolume = Math.max(...data.map(d => Number(d.volume)));
+                        cell.style.backgroundColor = `rgba(75, 192, 192, ${intensity / maxVolume})`;
+                        cell.title = `${dateStr}\nVolume: ${intensity.toFixed(1)}kg`;
+                    }
+                    
+                    const dayNumber = document.createElement('div');
+                    dayNumber.className = 'day-number';
+                    dayNumber.textContent = day;
+                    cell.appendChild(dayNumber);
+                    grid.appendChild(cell);
+                }
+            }
+
+            document.getElementById('prevMonth').addEventListener('click', () => { currentDate.setMonth(currentDate.getMonth() - 1); updateCalendar(currentDate); });
+            document.getElementById('nextMonth').addEventListener('click', () => { currentDate.setMonth(currentDate.getMonth() + 1); updateCalendar(currentDate); });
+            updateCalendar(currentDate);
+        }
+
+        function calculatePerformanceIndicators(data) {
+            const volumeIntensity = average(data.map(d => Number(d.volume)));
+            const firstWeight = Number(data[0].peso);
+            const lastWeight = Number(data[data.length - 1].peso);
+            const progressionRate = ((lastWeight - firstWeight) / firstWeight) * 100;
+            const weights = data.map(d => Number(d.peso));
+            const standardDev = calculateStandardDeviation(weights);
+            const consistencyScore = 100 - ((standardDev / average(weights)) * 100);
+            
+            document.getElementById('performanceIndicators').innerHTML = `
+                <div class="performance-indicator"><div class="indicator-value">${Math.round(volumeIntensity)}kg</div><div class="indicator-label">Volume Medio</div></div>
+                <div class="performance-indicator"><div class="indicator-value">${progressionRate.toFixed(1)}%</div><div class="indicator-label">Tasso Progressione</div></div>
+                <div class="performance-indicator"><div class="indicator-value">${consistencyScore.toFixed(1)}%</div><div class="indicator-label">Score Consistenza</div></div>
+            `;
+        }
+
+        function analyzePeaksAndValleys(data) {
+            const weights = data.map(d => Number(d.peso));
+            const peaks = [], valleys = [];
+            for (let i = 1; i < weights.length - 1; i++) {
+                if (weights[i] > weights[i-1] && weights[i] > weights[i+1]) peaks.push({ value: weights[i], date: data[i].data });
+                if (weights[i] < weights[i-1] && weights[i] < weights[i+1]) valleys.push({ value: weights[i], date: data[i].data });
+            }
+            let html = '';
+            peaks.slice(-3).forEach(p => html += `<div class="peak-valley-item peak"><span>Picco: ${p.value}kg</span><span>${formatDate(p.date)}</span></div>`);
+            valleys.slice(-3).forEach(v => html += `<div class="peak-valley-item valley"><span>Minimo: ${v.value}kg</span><span>${formatDate(v.date)}</span></div>`);
+            document.getElementById('peaksValleys').innerHTML = html;
+        }
+
+        function generatePeriodicReport(data) {
+            const period = document.getElementById('reportPeriod').value;
+            const groupedData = groupDataByPeriod(data, period);
+            let totalWeight = 0, totalVolume = 0, count = 0;
+            Object.values(groupedData).forEach(group => group.forEach(i => { totalWeight += Number(i.peso); totalVolume += Number(i.volume); count++; }));
+            const avgW = count ? totalWeight / count : 0;
+            const avgV = count ? totalVolume / count : 0;
+            
+            document.getElementById('periodicReport').innerHTML = `
+                <div class="report-section"><h4>Medie Periodo</h4><p>Peso: ${avgW.toFixed(1)}kg</p><p>Volume: ${avgV.toFixed(1)}kg</p></div>
+            `;
+        }
+
+        function analyzeCorrelations(data) {
+            const corr = calculateCorrelation(data.map(d => Number(d.peso)), data.map(d => Number(d.volume)));
+            document.getElementById('correlationAnalysis').innerHTML = `
+                <div class="correlation-item"><span>Peso-Volume</span><span class="correlation-value">${corr.toFixed(2)}</span></div>
+            `;
+        }
+
+        function average(arr) { return arr.reduce((a, b) => a + b, 0) / arr.length; }
+        function calculateStandardDeviation(values) {
+            const avg = average(values);
+            return Math.sqrt(average(values.map(v => Math.pow(v - avg, 2))));
+        }
+        function getWeekNumber(date) {
+            const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+            d.setUTCDate(d.getUTCDate() + 4 - (d.getUTCDay() || 7));
+            return Math.ceil((((d - new Date(Date.UTC(d.getUTCFullYear(), 0, 1))) / 86400000) + 1) / 7);
+        }
+        function parseDate(dateString) {
+            if (dateString && dateString.includes('/')) {
+                const [day, month, year] = dateString.split('/');
+                return new Date(year, month - 1, day);
+            }
+            return new Date(dateString);
+        }
+        function groupDataByPeriod(data, period) {
+            const grouped = {};
+            data.forEach(item => {
+                const date = parseDate(item.data);
+                let key = `${date.getFullYear()}-W${getWeekNumber(date)}`;
+                if (!grouped[key]) grouped[key] = [];
+                grouped[key].push(item);
+            });
+            return grouped;
+        }
+        function calculateCorrelation(x, y) {
+            if (x.length !== y.length || x.length < 2) return 0;
+            const n = x.length;
+            const sum_x = x.reduce((a, b) => a + b, 0);
+            const sum_y = y.reduce((a, b) => a + b, 0);
+            const sum_xy = x.reduce((a, b, i) => a + b * y[i], 0);
+            const sum_x2 = x.reduce((a, b) => a + b * b, 0);
+            const sum_y2 = y.reduce((a, b) => a + b * b, 0);
+            const num = (n * sum_xy - sum_x * sum_y);
+            const den = Math.sqrt((n * sum_x2 - sum_x * sum_x) * (n * sum_y2 - sum_y * sum_y));
+            return den === 0 ? 0 : num / den;
+        }
+
+        function groupByWeek(data) {
+            const weekData = {};
+            data.forEach(item => {
+                const week = item.settimana;
+                if (!weekData[week]) weekData[week] = { settimana: week, peso: [], volume: 0, data: [] };
+                weekData[week].peso.push(Number(item.peso));
+                weekData[week].volume += Number(item.volume);
+                weekData[week].data.push(item.data);
+            });
+            return Object.entries(weekData).map(([week, values]) => ({
+                settimana: week, peso: average(values.peso), volume: values.volume, data: values.data[0]
+            })).sort((a, b) => Number(a.settimana) - Number(b.settimana));
+        }
+
+        function groupByWeekMax(data) {
+            const weekData = {};
+            data.forEach(item => {
+                const week = item.settimana;
+                if (!weekData[week]) weekData[week] = { settimana: week, pesoMax: 0, data: [] };
+                if (Number(item.peso) > weekData[week].pesoMax) {
+                    weekData[week].pesoMax = Number(item.peso);
+                }
+                weekData[week].data.push(item.data);
+            });
+            return Object.entries(weekData).map(([week, values]) => ({
+                settimana: week, peso: values.pesoMax, data: values.data[0]
+            })).sort((a, b) => Number(a.settimana) - Number(b.settimana));
+        }
+
+        function updateDashboard() {
+            const filteredData = filterData();
+            if (!filteredData || filteredData.length === 0) return;
+            updateKeyStats(calculateKeyStats(filteredData));
+            createMaxWeightChart(filteredData);
+            createWeightChart(filteredData);
+            createVolumeChart(filteredData);
+            analyzeProgress(filteredData);
+            createAdvancedVisualizations(filteredData);
+            analyzeVolumeDistribution(filteredData);
+            createHeatMap(filteredData);
+            calculatePerformanceIndicators(filteredData);
+            analyzePeaksAndValleys(filteredData);
+            generatePeriodicReport(filteredData);
+            analyzeCorrelations(filteredData);
+        }
+    </script>
+</body>
+</html>
